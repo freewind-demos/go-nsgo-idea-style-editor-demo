@@ -25,7 +25,7 @@ go run .
 
 1. 为遵守 NSGo 桌面构建禁用 CGO 的规范，本 Demo 全部采用纯 Go 生态解析库实现多语言支持：Go 使用标准库 `go/parser` + `go/ast` + `go/format`，TypeScript 使用 `github.com/alecthomas/chroma/v2` 词法分析与大括号结构扫描，JSON 使用标准库 `encoding/json`，Markdown 使用 `github.com/yuin/goldmark` AST。
 2. `ui/editor` 自身绑定了一套偏 VSCode 习惯的快捷键（如 `Cmd+D` 选中下一个匹配、`Cmd+E` 用选区查找、`Cmd+[` / `Cmd+]` 缩进）。本 Demo 在外层容器上通过 `core.KeyOptions{FocusWithin: &editorHostRef, When: core.KeyAlways}` 注册全部 IDEA 快捷键，使其始终排在 `t.keymap()` 末尾优先命中；同时对未重新占用的冲突原生快捷键做了显式屏蔽。
-3. 本程序内置单文件内存工作区与示例文档，快捷键自定义配置通过 `core.NewPersisted` 持久化到本地应用存储。
+3. 本程序内置单文件内存工作区与示例文档，快捷键自定义配置直接持久化在当前仓库根目录下的 `keymap.json` 中；运行时通过 `runtime.Caller(0)` 向上查找 `go.mod`（并依次回落可执行文件目录与 `os.Getwd()`），因此即使打包成 macOS `.app` 从 `/` 目录启动也能精准读写仓库内的 `keymap.json`，不会写入系统应用支持目录或 `~/.config`。
 
 ## 教程
 

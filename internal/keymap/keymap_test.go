@@ -1,6 +1,10 @@
 package keymap
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 // TestDefaultCommandCount 验证快捷键 SSOT 注册表包含完整的 33 条 IDEA 风格命令。
 func TestDefaultCommandCount(t *testing.T) {
@@ -82,5 +86,53 @@ func TestKeyBindingFromNSGo(t *testing.T) {
 	}
 	if ToNSGoStroke(b) != "shift+meta+k" {
 		t.Fatalf("NSGo 按键串异常: got=%s, want=shift+meta+k", ToNSGoStroke(b))
+	}
+}
+
+// TestResolveRepoConfigPath 验证可通过 runtime.Caller(0) 向上定位含 go.mod 的仓库根目录并拼接 keymap.json。
+func TestResolveRepoConfigPath(t *testing.T) {
+	resolved := ResolveRepoConfigPath(DefaultKeymapFileName)
+	if filepath.Base(resolved) != DefaultKeymapFileName {
+		t.Fatalf("文件名应为 %s, got=%s", DefaultKeymapFileName, resolved)
+	}
+	repoRoot := filepath.Dir(resolved)
+	if _, err := os.Stat(filepath.Join(repoRoot, "go.mod")); err != nil {
+		t.Fatalf("解析出的仓库根目录缺少 go.mod: root=%s err=%v", repoRoot, err)
+	}
+}
+
+// TestKeymapFilePersistence 验证仓库内 keymap.json 的读取兜底、自定义保存与空 SelectionModifier 保留。
+func TestKeymapFilePersistence(t *testing.T) {
+	tmpDir := t.TempDir()
+	path := filepath.Join(tmpDir, DefaultKeymapFileName)
+
+	// 文件尚未创建时应无报错返回默认 33 条配置。
+	initial, err := LoadKeymapConfigFile(path)
+	if err != nil {
+		t.Fatalf("读取不存在配置文件不应报错: %v", err)
+	}
+	if len(initial.Bindings) != 33 || initial.SelectionModifier != ModShift {
+		t.Fatalf("默认配置异常: len=%d selMod=%q", len(initial.Bindings), initial.SelectionModifier)
+	}
+
+	// 修改一条命令绑定并显式清空 SelectionModifier，写入后再读回校验。
+	initial.Bindings[CmdDuplicateLine] = kb("KeyB", "B", ModCtrl, ModMeta)
+	initial.SelectionModifier = ""
+	if err := SaveKeymapConfigFile(path, initial); err != nil {
+		t.Fatalf("保存 keymap.json 失败: %v", err)
+	}
+
+	reloaded, err := LoadKeymapConfigFile(path)
+	if err != nil {
+		t.Fatalf("重读 keymap.json 失败: %v", err)
+	}
+	if FormatBinding(reloaded.Bindings[CmdDuplicateLine]) != "⌃⌘B" {
+		t.Fatalf("重读自定义绑定失败: got=%s", FormatBinding(reloaded.Bindings[CmdDuplicateLine]))
+	}
+	if reloaded.SelectionModifier != "" {
+		t.Fatalf("显式禁用的 SelectionModifier 应保留为空, got=%q", reloaded.SelectionModifier)
+	}
+	if len(reloaded.Bindings) != 33 {
+		t.Fatalf("补全后命令总数应保持 33 条, got=%d", len(reloaded.Bindings))
 	}
 }

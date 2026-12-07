@@ -25,7 +25,8 @@ type appController struct {
 	langID          *core.Signal[string]
 	docTexts        map[string]string
 	docState        *core.Signal[engine.DocumentState]
-	keymapStore     *core.Persisted[keymap.KeymapConfig]
+	keymapPath      string
+	keymapCfg       *core.Signal[keymap.KeymapConfig]
 	recordingCmd    *core.Signal[keymap.CommandID]
 	showKeymapPanel *core.Signal[bool]
 	darkTheme       *core.Signal[bool]
@@ -54,66 +55,46 @@ func (a *appController) currentLanguage() engine.LanguageSemantics {
 
 // activeConfig 读取并补全当前生效的快捷键配置（确保新增命令也有默认映射）。
 func (a *appController) activeConfig() keymap.KeymapConfig {
-	raw := a.keymapStore.Get()
-	def := keymap.DefaultKeymapConfig()
-	if raw.Bindings == nil {
-		return def
-	}
-	merged := keymap.CloneConfig(def)
-	for id, b := range raw.Bindings {
-		if b.Code != "" {
-			merged.Bindings[id] = keymap.CloneBinding(b)
-		}
-	}
-	merged.SelectionModifier = raw.SelectionModifier
-	return merged
+	return keymap.NormalizeConfig(a.keymapCfg.Get())
 }
 
 // activeConfigUntracked 在非响应式读取场景下获取完整的快捷键配置。
 func (a *appController) activeConfigUntracked() keymap.KeymapConfig {
-	raw := a.keymapStore.GetUntracked()
-	def := keymap.DefaultKeymapConfig()
-	if raw.Bindings == nil {
-		return def
-	}
-	merged := keymap.CloneConfig(def)
-	for id, b := range raw.Bindings {
-		if b.Code != "" {
-			merged.Bindings[id] = keymap.CloneBinding(b)
-		}
-	}
-	merged.SelectionModifier = raw.SelectionModifier
-	return merged
+	return keymap.NormalizeConfig(a.keymapCfg.GetUntracked())
 }
 
-// updateBinding 更新单条命令的快捷键绑定并持久化保存。
+// saveConfigAndSync 更新内存状态并将最新快捷键配置直接写入仓库根目录 keymap.json。
+func (a *appController) saveConfigAndSync(cfg keymap.KeymapConfig, note string) {
+	normalized := keymap.NormalizeConfig(cfg)
+	a.keymapCfg.Set(normalized)
+	st := a.docState.GetUntracked()
+	st.Bindings = normalized
+	if err := keymap.SaveKeymapConfigFile(a.keymapPath, normalized); err != nil {
+		st.LastNote = "保存失败: " + err.Error()
+	} else if note != "" {
+		st.LastNote = note
+	}
+	a.docState.Set(st)
+}
+
+// updateBinding 更新单条命令的快捷键绑定并持久化保存至仓库 keymap.json。
 func (a *appController) updateBinding(id keymap.CommandID, binding keymap.KeyBinding) {
 	cfg := a.activeConfigUntracked()
 	cfg.Bindings[id] = keymap.CloneBinding(binding)
-	_ = a.keymapStore.Set(cfg)
-	st := a.docState.GetUntracked()
-	st.Bindings = cfg
-	a.docState.Set(st)
+	a.saveConfigAndSync(cfg, "已保存快捷键至 keymap.json")
 }
 
-// setSelectionModifier 更新“跳转时同时选中”的控制修饰键。
+// setSelectionModifier 更新“跳转时同时选中”的控制修饰键并写入仓库 keymap.json。
 func (a *appController) setSelectionModifier(mod keymap.KeyModifier) {
 	cfg := a.activeConfigUntracked()
 	cfg.SelectionModifier = mod
-	_ = a.keymapStore.Set(cfg)
-	st := a.docState.GetUntracked()
-	st.Bindings = cfg
-	a.docState.Set(st)
+	a.saveConfigAndSync(cfg, "已保存扩选修饰键至 keymap.json")
 }
 
-// resetKeymapDefaults 恢复全部 33 条快捷键到 macOS 默认方案。
+// resetKeymapDefaults 恢复全部 33 条快捷键到 macOS 默认方案并写回仓库 keymap.json。
 func (a *appController) resetKeymapDefaults() {
 	def := keymap.DefaultKeymapConfig()
-	_ = a.keymapStore.Set(def)
-	st := a.docState.GetUntracked()
-	st.Bindings = def
-	st.LastNote = "已重置默认快捷键"
-	a.docState.Set(st)
+	a.saveConfigAndSync(def, "已重置默认快捷键")
 	a.recordingCmd.Set("")
 }
 
@@ -311,11 +292,13 @@ func Root(cx *core.Scope) core.Node {
 	initialLang := reg.Get("typescript")
 	initialText := initialLang.Sample()
 
-	keymapStore := core.NewPersisted(cx, "idea_keymap_v1", keymap.DefaultKeymapConfig(), core.PersistOptions{Version: 1})
-	initialState := engine.NewInitialDocumentState(initialText, nil, initialLang)
-	if stored := keymapStore.GetUntracked(); len(stored.Bindings) > 0 {
-		initialState.Bindings = stored
+	keymapPath := keymap.ResolveRepoConfigPath(keymap.DefaultKeymapFileName)
+	loadedCfg, err := keymap.LoadKeymapConfigFile(keymapPath)
+	if err != nil {
+		loadedCfg = keymap.DefaultKeymapConfig()
 	}
+	initialState := engine.NewInitialDocumentState(initialText, nil, initialLang)
+	initialState.Bindings = loadedCfg
 
 	app := &appController{
 		cx:              cx,
@@ -323,7 +306,8 @@ func Root(cx *core.Scope) core.Node {
 		langID:          core.NewSignal(cx, initialLang.ID()),
 		docTexts:        map[string]string{initialLang.ID(): initialText},
 		docState:        core.NewSignalFunc(cx, initialState, nil),
-		keymapStore:     keymapStore,
+		keymapPath:      keymapPath,
+		keymapCfg:       core.NewSignalFunc(cx, loadedCfg, nil),
 		recordingCmd:    core.NewSignal(cx, keymap.CommandID("")),
 		showKeymapPanel: core.NewSignal(cx, true),
 		darkTheme:       core.NewSignal(cx, true),
