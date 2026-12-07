@@ -6,14 +6,34 @@ import (
 	"testing"
 )
 
-// TestDefaultCommandCount 验证快捷键 SSOT 注册表包含完整的 33 条 IDEA 风格命令。
+// TestDefaultCommandCount 验证快捷键 SSOT 注册表包含完整的 35 条 IDEA 风格命令。
 func TestDefaultCommandCount(t *testing.T) {
-	if got := len(CommandSpecs); got != 33 {
-		t.Fatalf("CommandSpecs 数量错误: got %d, want 33", got)
+	if got := len(CommandSpecs); got != 35 {
+		t.Fatalf("CommandSpecs 数量错误: got %d, want 35", got)
 	}
 	cfg := DefaultKeymapConfig()
-	if len(cfg.Bindings) != 33 {
-		t.Fatalf("DefaultKeymapConfig Bindings 数量错误: got %d, want 33", len(cfg.Bindings))
+	if len(cfg.Bindings) != 35 {
+		t.Fatalf("DefaultKeymapConfig Bindings 数量错误: got %d, want 35", len(cfg.Bindings))
+	}
+}
+
+// TestClipboardCommandsDefaultBindings 验证按行复制/剪切默认落在 macOS 的 ⌘C 与 ⌘X 上。
+func TestClipboardCommandsDefaultBindings(t *testing.T) {
+	cfg := DefaultKeymapConfig()
+	for _, tc := range []struct {
+		id    CommandID
+		label string
+	}{
+		{CmdCopy, "C"},
+		{CmdCut, "X"},
+	} {
+		b, ok := cfg.Bindings[tc.id]
+		if !ok {
+			t.Fatalf("%s 缺少默认快捷键", tc.id)
+		}
+		if b.KeyLabel != tc.label || len(b.Modifiers) != 1 || b.Modifiers[0] != ModMeta {
+			t.Fatalf("%s 默认快捷键异常: %+v", tc.id, b)
+		}
 	}
 }
 
@@ -106,12 +126,12 @@ func TestKeymapFilePersistence(t *testing.T) {
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, DefaultKeymapFileName)
 
-	// 文件尚未创建时应无报错返回默认 33 条配置。
+	// 文件尚未创建时应无报错返回默认 35 条配置。
 	initial, err := LoadKeymapConfigFile(path)
 	if err != nil {
 		t.Fatalf("读取不存在配置文件不应报错: %v", err)
 	}
-	if len(initial.Bindings) != 33 || initial.SelectionModifier != ModShift {
+	if len(initial.Bindings) != 35 || initial.SelectionModifier != ModShift {
 		t.Fatalf("默认配置异常: len=%d selMod=%q", len(initial.Bindings), initial.SelectionModifier)
 	}
 
@@ -132,7 +152,7 @@ func TestKeymapFilePersistence(t *testing.T) {
 	if reloaded.SelectionModifier != "" {
 		t.Fatalf("显式禁用的 SelectionModifier 应保留为空, got=%q", reloaded.SelectionModifier)
 	}
-	if len(reloaded.Bindings) != 33 {
-		t.Fatalf("补全后命令总数应保持 33 条, got=%d", len(reloaded.Bindings))
+	if len(reloaded.Bindings) != 35 {
+		t.Fatalf("补全后命令总数应保持 35 条, got=%d", len(reloaded.Bindings))
 	}
 }

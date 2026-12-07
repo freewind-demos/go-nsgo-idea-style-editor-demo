@@ -1,4 +1,4 @@
-// Package keymap 定义 IDEA 风格编辑器的 33 条快捷键元数据、匹配协议、语言能力裁剪与冲突检测逻辑。
+// Package keymap 定义 IDEA 风格编辑器的 35 条快捷键元数据、匹配协议、语言能力裁剪与冲突检测逻辑。
 package keymap
 
 import (
@@ -80,7 +80,7 @@ const (
 	FeatureFormat LanguageFeature = "format"
 )
 
-// CommandID 枚举全部 33 条 IDEA 风格编辑器命令的唯一标识。
+// CommandID 枚举全部 35 条 IDEA 风格编辑器命令的唯一标识。
 type CommandID string
 
 const (
@@ -92,6 +92,8 @@ const (
 	CmdMoveWordLeft              CommandID = "moveWordLeft"
 	CmdMoveWordRight             CommandID = "moveWordRight"
 	CmdGotoLine                  CommandID = "gotoLine"
+	CmdCopy                      CommandID = "copy"
+	CmdCut                       CommandID = "cut"
 	CmdDeleteLine                CommandID = "deleteLine"
 	CmdDuplicateLine             CommandID = "duplicateLine"
 	CmdSplitLine                 CommandID = "splitLine"
@@ -146,7 +148,7 @@ func kb(code, label string, mods ...KeyModifier) KeyBinding {
 	}
 }
 
-// CommandSpecs 按功能顺序登记全部 33 条 IDEA 风格编辑器命令（SSOT）。
+// CommandSpecs 按功能顺序登记全部 35 条 IDEA 风格编辑器命令（SSOT）。
 var CommandSpecs = []CommandSpec{
 	// 通用控制（1 条）
 	{ID: CmdCollapseToSingleCursor, Group: GroupGeneral, Title: "取消选区/多光标", DefaultMacBinding: kb("Escape", "⎋"), SupportsShiftSelection: false, RequiresEditorFocus: true},
@@ -160,7 +162,9 @@ var CommandSpecs = []CommandSpec{
 	{ID: CmdMoveWordRight, Group: GroupNavigation, Title: "后跳一个词", DefaultMacBinding: kb("ArrowRight", "→", ModAlt), SupportsShiftSelection: true, RequiresEditorFocus: true},
 	{ID: CmdGotoLine, Group: GroupNavigation, Title: "跳转到指定行", DefaultMacBinding: kb("KeyG", "G", ModMeta), SupportsShiftSelection: false, RequiresEditorFocus: false},
 
-	// 行编辑（10 条）
+	// 行编辑（12 条）
+	{ID: CmdCopy, Group: GroupLineEdit, Title: "复制（无选区复制整行）", DefaultMacBinding: kb("KeyC", "C", ModMeta), SupportsShiftSelection: false, RequiresEditorFocus: true},
+	{ID: CmdCut, Group: GroupLineEdit, Title: "剪切（无选区剪切整行）", DefaultMacBinding: kb("KeyX", "X", ModMeta), SupportsShiftSelection: false, RequiresEditorFocus: true},
 	{ID: CmdDeleteLine, Group: GroupLineEdit, Title: "删除当前行", DefaultMacBinding: kb("KeyY", "Y", ModMeta), SupportsShiftSelection: false, RequiresEditorFocus: true},
 	{ID: CmdDuplicateLine, Group: GroupLineEdit, Title: "复制行到下方", DefaultMacBinding: kb("KeyD", "D", ModMeta), SupportsShiftSelection: false, RequiresEditorFocus: true},
 	{ID: CmdSplitLine, Group: GroupLineEdit, Title: "折行但光标不变", DefaultMacBinding: kb("Enter", "↩", ModMeta), SupportsShiftSelection: false, RequiresEditorFocus: true},

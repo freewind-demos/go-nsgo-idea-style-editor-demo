@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
-// keymapInspectorPanel 构建右侧快捷键配置与状态检查面板（含 33 条命令分组、能力裁剪、冲突检测与录制器）。
+// keymapInspectorPanel 构建右侧快捷键配置与状态检查面板（含 35 条命令分组、能力裁剪、冲突检测与录制器）。
 func (a *appController) keymapInspectorPanel(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
 	selModOptions := []ui.Option[keymap.KeyModifier]{
@@ -88,7 +88,7 @@ func (a *appController) keymapInspectorPanel(cx *core.Scope) core.Node {
 					},
 				},
 			},
-			// 可滚动的 33 条快捷键分组列表。
+			// 可滚动的 35 条快捷键分组列表。
 			ui.ScrollView{
 				Style:        core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
 				ContentStyle: core.Style{Padding: core.All(10), Gap: 12},
@@ -98,7 +98,7 @@ func (a *appController) keymapInspectorPanel(cx *core.Scope) core.Node {
 	}
 }
 
-// buildKeymapGroups 按 6 个功能分组生成全部 33 条命令的交互配置卡片。
+// buildKeymapGroups 按 6 个功能分组生成全部 35 条命令的交互配置卡片。
 func (a *appController) buildKeymapGroups(cx *core.Scope) []core.Node {
 	colors := ui.ColorsOf(cx)
 	var nodes []core.Node

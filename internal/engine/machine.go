@@ -36,6 +36,10 @@ type DocumentState struct {
 	LastExtendSelection bool
 	// LastNote 记录命令执行的补充提示（如格式化器名称）。
 	LastNote string
+	// PendingClipboard 保存最近一次 Copy/Cut 命令算出的剪贴板文本，由界面层写入系统剪贴板。
+	PendingClipboard string
+	// ClipboardReady 标记 PendingClipboard 是本轮命令刚产出的内容，界面层据此决定是否写剪贴板。
+	ClipboardReady bool
 }
 
 // CommandOptions 为部分带参数的命令提供可选参数（如行号或大纲项索引）。
@@ -216,6 +220,8 @@ func (s DocumentState) ExecuteCommand(lang LanguageSemantics, cmdID keymap.Comma
 	}
 	norm := NormalizeSelections(s.Selections, len(s.Text))
 	s.Selections = norm
+	// 每次命令执行先清掉上一轮的剪贴板标记，避免界面层重复写入系统剪贴板。
+	s.ClipboardReady = false
 	primary := norm[0]
 
 	switch cmdID {
@@ -290,6 +296,22 @@ func (s DocumentState) ExecuteCommand(lang LanguageSemantics, cmdID keymap.Comma
 		return s.withClearedStacks(MoveWordLeft(s.Text, norm, extendSelection), lang, cmdID, extendSelection, ""), true
 	case keymap.CmdMoveWordRight:
 		return s.withClearedStacks(MoveWordRight(s.Text, norm, extendSelection), lang, cmdID, extendSelection, ""), true
+
+	case keymap.CmdCopy:
+		// 复制只读取文本，文档内容与光标位置保持不变。
+		s.PendingClipboard = ExtractClipboardText(s.Text, norm)
+		s.ClipboardReady = true
+		s.LastTriggeredCommand = cmdID
+		s.LastExtendSelection = false
+		s.LastNote = ""
+		return s, true
+
+	case keymap.CmdCut:
+		clipboard, res := CutSelections(s.Text, norm)
+		next := s.applyTextEdit(res.Text, res.Selections, lang, cmdID, "")
+		next.PendingClipboard = clipboard
+		next.ClipboardReady = true
+		return next, true
 
 	case keymap.CmdDeleteLine:
 		res := DeleteLines(s.Text, norm)

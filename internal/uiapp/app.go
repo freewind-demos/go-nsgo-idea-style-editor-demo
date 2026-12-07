@@ -91,7 +91,7 @@ func (a *appController) setSelectionModifier(mod keymap.KeyModifier) {
 	a.saveConfigAndSync(cfg, "已保存扩选修饰键至 keymap.json")
 }
 
-// resetKeymapDefaults 恢复全部 33 条快捷键到 macOS 默认方案并写回仓库 keymap.json。
+// resetKeymapDefaults 恢复全部 35 条快捷键到 macOS 默认方案并写回仓库 keymap.json。
 func (a *appController) resetKeymapDefaults() {
 	def := keymap.DefaultKeymapConfig()
 	a.saveConfigAndSync(def, "已重置默认快捷键")
@@ -200,6 +200,15 @@ func (a *appController) executeCommand(cmdID keymap.CommandID, extendSelection b
 	next, ok := st.ExecuteCommand(langSem, cmdID, extendSelection, opts)
 	if !ok {
 		return
+	}
+
+	// Copy/Cut 命令把引擎算出的整行/选区文本交给界面层写入系统剪贴板，
+	// 不再依赖 AppKit 菜单的无选区判定，保证 Cmd+C / Cmd+X 在折叠光标下也真能生效。
+	if next.ClipboardReady {
+		a.cx.SetClipboard(next.PendingClipboard)
+		// 写完后立刻清空标记，避免这份文本随状态快照留在后续命令里被重复写入。
+		next.PendingClipboard = ""
+		next.ClipboardReady = false
 	}
 
 	a.applyEngineTransition(st, next, cmdID == keymap.CmdGotoLine || cmdID == keymap.CmdShowOutline || cmdID == keymap.CmdPrevOutlineItem || cmdID == keymap.CmdNextOutlineItem)

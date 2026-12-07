@@ -62,7 +62,7 @@ func ResolveRepoConfigPath(filename string) string {
 	return filename
 }
 
-// NormalizeConfig 将读取到的局部配置与默认 33 条快捷键合并补全，防止缺项或切片空值。
+// NormalizeConfig 将读取到的局部配置与默认 35 条快捷键合并补全，防止缺项或切片空值。
 func NormalizeConfig(raw KeymapConfig) KeymapConfig {
 	merged := DefaultKeymapConfig()
 	for id, b := range raw.Bindings {
