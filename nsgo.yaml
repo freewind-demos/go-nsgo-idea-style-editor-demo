@@ -1,0 +1,10 @@
+name: IDEA Style Editor
+id: dev.freewind.nsgo.ideaeditor
+version: 0.1.0
+
+dev:
+  target: native
+
+build:
+  output: dist
+  targets: [macos]
